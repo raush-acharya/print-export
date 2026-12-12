@@ -1,0 +1,1362 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 12px/1.45 Inter, system-ui, sans-serif; color: var(--figma-color-text, #222); background: var(--figma-color-bg, #fff); }
+  main { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  h1 { font-size: 13px; margin: 0; font-weight: 700; }
+  .frame { padding: 10px 12px; border-radius: 6px; background: var(--figma-color-bg-secondary, #f5f5f5); }
+  .frame b { display: block; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .frame span { color: var(--figma-color-text-secondary, #777); }
+  .err { color: var(--figma-color-text-danger, #c62828); }
+  fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+  legend { font-weight: 700; margin-bottom: 6px; padding: 0; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row label { min-width: 62px; color: var(--figma-color-text-secondary, #666); }
+  input[type=number], select, textarea { font: inherit; color: inherit; background: var(--figma-color-bg, #fff); border: 1px solid var(--figma-color-border, #ddd); border-radius: 4px; padding: 6px 8px; }
+  input[type=number] { width: 86px; }
+  select { flex: 1; }
+  textarea { width: 100%; min-height: 104px; font-family: ui-monospace, Menlo, monospace; font-size: 11px; resize: vertical; }
+  .check { display: flex; gap: 8px; align-items: center; }
+  .hint { color: var(--figma-color-text-secondary, #777); font-size: 11px; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 6px; padding: 10px; cursor: pointer;
+           background: var(--figma-color-bg-brand, #0d99ff); color: var(--figma-color-text-onbrand, #fff); }
+  button:disabled { opacity: .45; cursor: default; }
+  details summary { cursor: pointer; font-weight: 700; }
+  #out { white-space: pre-wrap; font-size: 11px; color: var(--figma-color-text-secondary, #666); }
+  .list { max-height: 180px; overflow: auto; border: 1px solid var(--figma-color-border, #ddd); border-radius: 6px; }
+  .list label { display: flex; gap: 8px; align-items: center; padding: 5px 8px; border-bottom: 1px solid var(--figma-color-border, #eee); }
+  .list label:last-child { border-bottom: 0; }
+  .list .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .list .sz { color: var(--figma-color-text-secondary, #777); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .listhead { display: flex; justify-content: space-between; align-items: baseline; }
+  .listhead a { color: var(--figma-color-text-brand, #0d99ff); cursor: pointer; margin-left: 8px; }
+  .seg { display: inline-flex; border: 1px solid var(--figma-color-border, #ddd); border-radius: 4px; overflow: hidden; }
+  .seg button { background: transparent; color: inherit; border-radius: 0; padding: 4px 10px; font-weight: 500; }
+  .seg button.on { background: var(--figma-color-bg-brand, #0d99ff); color: var(--figma-color-text-onbrand, #fff); }
+  .switch { display: flex; gap: 8px; align-items: center; font-weight: 700; }
+  .switch input { appearance: none; width: 28px; height: 16px; border-radius: 8px; background: var(--figma-color-border, #ccc); position: relative; cursor: pointer; margin: 0; flex: none; }
+  .switch input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: left .12s; }
+  .switch input:checked { background: var(--figma-color-bg-brand, #0d99ff); }
+  .switch input:checked::after { left: 14px; }
+  .off { opacity: .45; pointer-events: none; }
+  #progress { font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Print Export</h1>
+
+  <div>
+    <div class="listhead"><b id="listTitle">Frames</b><span><a id="all">All</a><a id="none">None</a></span></div>
+    <div class="frame" id="frame"><span>Select frames or a section to export.</span></div>
+    <div class="list" id="list" hidden></div>
+  </div>
+
+  <fieldset>
+    <legend>Size</legend>
+    <div class="row">
+      <label for="preset">Size</label>
+      <select id="preset">
+        <option value="frame">Size from frame (1 px = 1 pt)</option>
+        <option value="">Custom width</option>
+        <option value="30,in">2.5 × 6 ft standee (30 in wide)</option>
+        <option value="33,in">33 × 80 in roll-up (33 in wide)</option>
+        <option value="850,mm">850 × 2000 mm roll-up (850 mm wide)</option>
+        <option value="210,mm">A4 (210 mm wide)</option>
+        <option value="297,mm">A3 (297 mm wide)</option>
+      </select>
+    </div>
+    <div class="row" id="widthRow">
+      <label for="width">Width</label>
+      <input id="width" type="number" min="0.1" step="0.01" value="30">
+      <select id="widthUnit" style="flex:0 0 72px">
+        <option>in</option><option>mm</option><option>cm</option><option>ft</option><option>pt</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>Show in</label>
+      <span class="seg" id="unit"><button data-u="in">in</button><button data-u="cm">cm</button><button data-u="mm">mm</button></span>
+    </div>
+    <div class="hint" id="sizeHint"></div>
+  </fieldset>
+
+  <fieldset>
+    <label class="switch"><input type="checkbox" id="bleedOn" checked> Bleed</label>
+    <div class="row" id="bleedRow">
+      <label for="bleed">Amount</label>
+      <input id="bleed" type="number" min="0" step="0.01" value="0.25">
+      <select id="bleedUnit" style="flex:0 0 72px"><option>in</option><option>mm</option></select>
+    </div>
+    <div class="hint" id="bleedHint">Artwork that runs past the frame edge is exported into the bleed.</div>
+    <label class="switch"><input type="checkbox" id="marks" checked> Crop marks</label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Output</legend>
+    <label class="check"><input type="radio" name="output" value="files" checked> Separate files, named after each frame</label>
+    <div id="filesOpts" style="padding-left:22px; display:flex; flex-direction:column; gap:6px">
+      <label class="check"><input type="checkbox" id="wantPdf" checked> Print PDF</label>
+      <label class="check"><input type="checkbox" id="wantAi" checked> Illustrator .ai (artboard = trim)</label>
+    </div>
+    <label class="check"><input type="radio" name="output" value="merged"> One multi-page PDF</label>
+    <label class="check"><input type="checkbox" id="cmyk" checked> Convert colours to CMYK</label>
+  </fieldset>
+
+  <details>
+    <summary>CMYK colour table</summary>
+    <p class="hint">One colour per line: <code>#HEX = C M Y K</code> (percent). Colours not listed use a standard conversion and are reported after export.</p>
+    <textarea id="table"></textarea>
+  </details>
+
+  <button id="go" disabled>Export</button>
+  <div id="progress"></div>
+  <div id="out"></div>
+</main>
+
+<script>/* print-core.js — turns a Figma PDF export into a print-ready / Illustrator-friendly PDF.
+ *
+ * What it does (no dependencies; runs in the plugin UI iframe and in Node 18+):
+ *  - inlines every Form XObject into one flat content stream (no nested groups)
+ *  - converts Figma's alpha soft masks (filled shapes) into real clipping paths
+ *    (Illustrator otherwise turns them into broken opacity masks -> "everything white")
+ *  - drops Figma's invisible accessibility text layer (Type 3 glyphs with no outlines)
+ *  - converts RGB fills/strokes to CMYK (brand overrides + GCR fallback)
+ *  - scales to the final print size, sets TrimBox/BleedBox, adds crop marks
+ *  - writes a second variant for Illustrator (artboard = trim, art runs into bleed)
+ */
+(function (root) {
+  'use strict';
+
+  // ---------- tiny PDF object model ----------
+  class Ref { constructor(n, g) { this.n = n; this.g = g; } }
+  class PName { constructor(v) { this.v = v; } }
+  class PStr { constructor(raw) { this.raw = raw; } }          // raw token text incl. ( ) or < >
+  class PStream { constructor(dict, data) { this.dict = dict; this.data = data; } } // data: Uint8Array (raw, still encoded)
+  class Op { constructor(v) { this.v = v; } }
+
+  const WS = new Set([0, 9, 10, 12, 13, 32]);
+  const DELIM = new Set('()<>[]{}/%'.split('').map(c => c.charCodeAt(0)));
+
+  function latin1(bytes) {
+    let s = '';
+    const CH = 0x8000;
+    for (let i = 0; i < bytes.length; i += CH) s += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+    return s;
+  }
+  function toBytes(str) {
+    const b = new Uint8Array(str.length);
+    for (let i = 0; i < str.length; i++) b[i] = str.charCodeAt(i) & 0xff;
+    return b;
+  }
+
+  class Lexer {
+    constructor(bytes, pos = 0) { this.b = bytes; this.p = pos; }
+    skip() {
+      const b = this.b;
+      for (;;) {
+        while (this.p < b.length && WS.has(b[this.p])) this.p++;
+        if (b[this.p] === 37) { while (this.p < b.length && b[this.p] !== 10 && b[this.p] !== 13) this.p++; continue; }
+        return;
+      }
+    }
+    // returns {t: 'num'|'name'|'str'|'kw'|'[ ]'|'<<'|'>>', v, raw}
+    next() {
+      this.skip();
+      const b = this.b, start = this.p;
+      if (this.p >= b.length) return null;
+      const c = b[this.p];
+      if (c === 47) { // name
+        this.p++;
+        while (this.p < b.length && !WS.has(b[this.p]) && !DELIM.has(b[this.p])) this.p++;
+        const raw = latin1(b.subarray(start, this.p));
+        const v = raw.slice(1).replace(/#([0-9a-fA-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+        return { t: 'name', v, raw };
+      }
+      if (c === 40) { // literal string
+        let depth = 0;
+        for (; this.p < b.length; this.p++) {
+          const ch = b[this.p];
+          if (ch === 92) { this.p++; continue; }
+          if (ch === 40) depth++;
+          else if (ch === 41 && --depth === 0) { this.p++; break; }
+        }
+        return { t: 'str', raw: latin1(b.subarray(start, this.p)) };
+      }
+      if (c === 60) {
+        if (b[this.p + 1] === 60) { this.p += 2; return { t: '<<', raw: '<<' }; }
+        while (this.p < b.length && b[this.p] !== 62) this.p++;
+        this.p++;
+        return { t: 'str', raw: latin1(b.subarray(start, this.p)) };
+      }
+      if (c === 62 && b[this.p + 1] === 62) { this.p += 2; return { t: '>>', raw: '>>' }; }
+      if (c === 91 || c === 93 || c === 123 || c === 125) { this.p++; return { t: String.fromCharCode(c), raw: String.fromCharCode(c) }; }
+      while (this.p < b.length && !WS.has(b[this.p]) && !DELIM.has(b[this.p])) this.p++;
+      const raw = latin1(b.subarray(start, this.p));
+      if (/^[+-]?(\d+\.?\d*|\.\d+)$/.test(raw)) return { t: 'num', v: parseFloat(raw), raw };
+      return { t: 'kw', v: raw, raw };
+    }
+  }
+
+  // ---------- file parser ----------
+  class PdfFile {
+    constructor(bytes) {
+      this.b = bytes;
+      this.offsets = new Map();     // objnum -> byte offset
+      this.cache = new Map();
+      this.indexObjects();
+      this.trailer = this.findTrailer();
+    }
+    indexObjects() {
+      this._s = latin1(this.b);
+      const s = this._s;
+      // 1) classic xref table(s) — what Figma writes
+      let sx = s.lastIndexOf('startxref');
+      let ok = false;
+      const visited = new Set();
+      let xpos = sx >= 0 ? parseInt(s.slice(sx + 9).trim(), 10) : NaN;
+      while (Number.isFinite(xpos) && !visited.has(xpos) && s.startsWith('xref', xpos)) {
+        visited.add(xpos);
+        const lx = new Lexer(this.b, xpos + 4);
+        for (;;) {
+          const save = lx.p; const t = lx.next();
+          if (!t || t.t !== 'num') { lx.p = save; break; }
+          const first = t.v, count = lx.next().v;
+          for (let i = 0; i < count; i++) {
+            const off = lx.next().v; lx.next(); const kind = lx.next().v;
+            if (kind === 'n' && !this.offsets.has(first + i)) this.offsets.set(first + i, off);
+          }
+        }
+        const kw = lx.next();
+        if (!kw || kw.v !== 'trailer') break;
+        const tr = this.parseValue(lx);
+        if (!this._trailer) this._trailer = tr;
+        ok = true;
+        xpos = typeof tr.Prev === 'number' ? tr.Prev : NaN;
+      }
+      if (ok && this.offsets.size) return;
+      // 2) fallback: scan for "n g obj" headers
+      const re = /(?:^|[\r\n])(\d+)\s+(\d+)\s+obj\b/g;
+      let m;
+      while ((m = re.exec(s))) this.offsets.set(+m[1], m.index + m[0].indexOf(m[1]));
+    }
+    streamStart(p) { // after keyword 'stream' -> skip CRLF / LF
+      if (this.b[p] === 13) p++;
+      if (this.b[p] === 10) p++;
+      return p;
+    }
+    findTrailer() {
+      if (this._trailer) return this._trailer;
+      const s = this._s;
+      const i = s.lastIndexOf('trailer');
+      if (i >= 0) { const lx = new Lexer(this.b, i + 7); return this.parseValue(lx); }
+      throw new Error('This PDF uses a compressed cross-reference stream; export it from Figma again.');
+    }
+    parseValue(lx) {
+      const t = lx.next();
+      if (!t) throw new Error('unexpected EOF');
+      switch (t.t) {
+        case 'num': {
+          // possible "n g R"
+          const save = lx.p;
+          const t2 = lx.next();
+          if (t2 && t2.t === 'num') {
+            const t3 = lx.next();
+            if (t3 && t3.t === 'kw' && t3.v === 'R') return new Ref(t.v, t2.v);
+          }
+          lx.p = save;
+          return t.v;
+        }
+        case 'name': return new PName(t.v);
+        case 'str': return new PStr(t.raw);
+        case '[': {
+          const arr = [];
+          for (;;) {
+            const save = lx.p; const pk = lx.next();
+            if (pk.t === ']') break;
+            lx.p = save; arr.push(this.parseValue(lx));
+          }
+          return arr;
+        }
+        case '<<': {
+          const d = {};
+          for (;;) {
+            const k = lx.next();
+            if (k.t === '>>') break;
+            if (k.t !== 'name') throw new Error('bad dict key ' + k.raw);
+            d[k.v] = this.parseValue(lx);
+          }
+          return d;
+        }
+        case 'kw':
+          if (t.v === 'true') return true;
+          if (t.v === 'false') return false;
+          if (t.v === 'null') return null;
+          return new Op(t.v);
+        default: throw new Error('unexpected token ' + t.raw);
+      }
+    }
+    getObject(n) {
+      if (this.cache.has(n)) return this.cache.get(n);
+      const off = this.offsets.get(n);
+      if (off == null) return null;
+      const lx = new Lexer(this.b, off);
+      lx.next(); lx.next(); lx.next(); // n g obj
+      let val = this.parseValue(lx);
+      const save = lx.p; const t = lx.next();
+      if (t && t.t === 'kw' && t.v === 'stream') {
+        let len = val.Length;
+        if (len instanceof Ref) len = this.resolve(len);
+        const start = this.streamStart(lx.p);
+        val = new PStream(val, this.b.subarray(start, start + len));
+      } else lx.p = save;
+      this.cache.set(n, val);
+      return val;
+    }
+    resolve(v) { return v instanceof Ref ? this.getObject(v.n) : v; }
+  }
+
+  async function inflate(data) {
+    const ds = new DecompressionStream('deflate');
+    const out = await new Response(new Blob([data]).stream().pipeThrough(ds)).arrayBuffer();
+    return new Uint8Array(out);
+  }
+  async function deflate(data) {
+    const cs = new CompressionStream('deflate');
+    const out = await new Response(new Blob([data]).stream().pipeThrough(cs)).arrayBuffer();
+    return new Uint8Array(out);
+  }
+  async function streamData(pdf, s) {
+    let f = pdf.resolve(s.dict.Filter);
+    if (!f) return s.data;
+    if (Array.isArray(f)) { if (f.length !== 1) throw new Error('multi-filter stream'); f = pdf.resolve(f[0]); }
+    if (f.v === 'FlateDecode') return inflate(s.data);
+    throw new Error('unsupported filter ' + f.v);
+  }
+
+  // content-stream tokenizer -> [{operands:[tok], op}]
+  function parseContent(bytes) {
+    const lx = new Lexer(bytes);
+    const out = []; let ops = [];
+    const readValueTok = (t) => {
+      if (t.t === '[') {
+        let raw = '['; let depth = 1;
+        while (depth) {
+          const x = lx.next();
+          if (x.t === '[') depth++;
+          if (x.t === ']') depth--;
+          raw += (raw.length > 1 ? ' ' : '') + x.raw;
+        }
+        return { t: 'arr', raw };
+      }
+      if (t.t === '<<') {
+        let raw = '<<'; let depth = 1;
+        while (depth) {
+          const x = lx.next();
+          if (x.t === '<<') depth++;
+          if (x.t === '>>') depth--;
+          raw += ' ' + x.raw;
+        }
+        return { t: 'dict', raw };
+      }
+      return t;
+    };
+    for (;;) {
+      const t = lx.next();
+      if (!t) break;
+      if (t.t === 'kw' && !['true', 'false', 'null'].includes(t.v)) {
+        if (t.v === 'BI') { // inline image: copy verbatim up to EI
+          const start = lx.p;
+          const s = latin1(bytes.subarray(start));
+          const e = s.search(/\sEI(\s|$)/);
+          const raw = 'BI' + s.slice(0, e + 3);
+          lx.p = start + e + 3;
+          out.push({ operands: [], op: '__raw', raw });
+          continue;
+        }
+        out.push({ operands: ops, op: t.v });
+        ops = [];
+      } else ops.push(readValueTok(t));
+    }
+    return out;
+  }
+
+  // ---------- colour ----------
+  function hexToRgb(h) {
+    h = h.replace('#', '');
+    return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+  }
+  function parseColorTable(text) {
+    // lines like: "#1F3FBF = 95 80 0 0"
+    const map = [];
+    for (const line of (text || '').split(/\n/)) {
+      const m = /#?([0-9a-fA-F]{6})\s*[=:]\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/.exec(line);
+      if (m) map.push({ rgb: hexToRgb(m[1]), cmyk: [m[2], m[3], m[4], m[5]].map(v => +v / 100) });
+    }
+    return map;
+  }
+  function makeConverter(table) {
+    return (rgb) => {
+      for (const e of table) {
+        if (Math.abs(e.rgb[0] - rgb[0]) < 0.006 && Math.abs(e.rgb[1] - rgb[1]) < 0.006 && Math.abs(e.rgb[2] - rgb[2]) < 0.006) {
+          return { cmyk: e.cmyk, mapped: true };
+        }
+      }
+      const [r, g, b] = rgb;
+      const k = 1 - Math.max(r, g, b);
+      if (k > 0.999) return { cmyk: [0, 0, 0, 1], mapped: false };
+      let c = (1 - r - k) / (1 - k), m = (1 - g - k) / (1 - k), y = (1 - b - k) / (1 - k);
+      const gcr = Math.min(c, m, y) * 0.5;
+      return { cmyk: [c - gcr, m - gcr, y - gcr, Math.min(1, k + gcr)], mapped: false };
+    };
+  }
+
+  // ---------- matrices ----------
+  const mul = (a, b) => [ // a then b (PDF: new CTM = a x b)
+    a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3],
+    a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3],
+    a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]];
+  const apply = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+  const fmt = (v) => { const s = (Math.round(v * 10000) / 10000).toString(); return s === '-0' ? '0' : s; };
+
+  // ---------- PDF functions (for gradients) ----------
+  function psParse(code) {
+    const toks = code.replace(/[{}]/g, m => ' ' + m + ' ').trim().split(/\s+/);
+    let i = 0;
+    const block = () => {
+      const out = [];
+      while (i < toks.length) {
+        const t = toks[i++];
+        if (t === '{') out.push({ proc: block() });
+        else if (t === '}') return out;
+        else if (t !== '') out.push(/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(t) ? parseFloat(t) : t);
+      }
+      return out;
+    };
+    const top = block();
+    return top.length === 1 && top[0].proc ? top[0].proc : top;
+  }
+  function psRun(proc, st) {
+    for (const t of proc) {
+      if (typeof t === 'number' || typeof t === 'boolean') { st.push(t); continue; }
+      if (t.proc) { st.push(t); continue; }
+      const b = () => st.pop(), a2 = () => { const y = st.pop(), x = st.pop(); return [x, y]; };
+      switch (t) {
+        case 'add': { const [x, y] = a2(); st.push(x + y); break; }
+        case 'sub': { const [x, y] = a2(); st.push(x - y); break; }
+        case 'mul': { const [x, y] = a2(); st.push(x * y); break; }
+        case 'div': { const [x, y] = a2(); st.push(x / y); break; }
+        case 'neg': st.push(-b()); break;
+        case 'abs': st.push(Math.abs(b())); break;
+        case 'exch': { const [x, y] = a2(); st.push(y, x); break; }
+        case 'dup': st.push(st[st.length - 1]); break;
+        case 'pop': b(); break;
+        case 'copy': { const n = b(); st.push(...st.slice(st.length - n)); break; }
+        case 'index': { const n = b(); st.push(st[st.length - 1 - n]); break; }
+        case 'roll': {
+          const j = b(), n = b(); if (!n) break;
+          const part = st.splice(st.length - n, n), k = ((j % n) + n) % n;
+          st.push(...part.slice(n - k), ...part.slice(0, n - k)); break;
+        }
+        case 'gt': { const [x, y] = a2(); st.push(x > y); break; }
+        case 'ge': { const [x, y] = a2(); st.push(x >= y); break; }
+        case 'lt': { const [x, y] = a2(); st.push(x < y); break; }
+        case 'le': { const [x, y] = a2(); st.push(x <= y); break; }
+        case 'eq': { const [x, y] = a2(); st.push(x === y); break; }
+        case 'ne': { const [x, y] = a2(); st.push(x !== y); break; }
+        case 'and': { const [x, y] = a2(); st.push(typeof x === 'boolean' ? x && y : x & y); break; }
+        case 'or': { const [x, y] = a2(); st.push(typeof x === 'boolean' ? x || y : x | y); break; }
+        case 'not': { const x = b(); st.push(typeof x === 'boolean' ? !x : ~x); break; }
+        case 'true': st.push(true); break;
+        case 'false': st.push(false); break;
+        case 'min': { const [x, y] = a2(); st.push(Math.min(x, y)); break; }
+        case 'max': { const [x, y] = a2(); st.push(Math.max(x, y)); break; }
+        case 'floor': st.push(Math.floor(b())); break;
+        case 'ceiling': st.push(Math.ceil(b())); break;
+        case 'round': st.push(Math.round(b())); break;
+        case 'truncate': st.push(Math.trunc(b())); break;
+        case 'cvi': st.push(Math.trunc(b())); break;
+        case 'cvr': break;
+        case 'sqrt': st.push(Math.sqrt(b())); break;
+        case 'exp': { const [x, y] = a2(); st.push(Math.pow(x, y)); break; }
+        case 'ln': st.push(Math.log(b())); break;
+        case 'log': st.push(Math.log10(b())); break;
+        case 'if': { const p = b(), c = b(); if (c) psRun(p.proc, st); break; }
+        case 'ifelse': { const p2 = b(), p1 = b(), c = b(); psRun((c ? p1 : p2).proc, st); break; }
+        default: throw new Error('unsupported PostScript op ' + t);
+      }
+    }
+    return st;
+  }
+
+  // ---------- main ----------
+  // PDF text string: literal for ASCII, UTF-16BE hex for anything else.
+  function pdfText(str) {
+    str = String(str);
+    if (/^[\x20-\x7e]*$/.test(str)) return new PStr('(' + str.replace(/[\\()]/g, '\\$&') + ')');
+    let hex = 'FEFF';
+    for (let i = 0; i < str.length; i++) hex += str.charCodeAt(i).toString(16).padStart(4, '0').toUpperCase();
+    return new PStr('<' + hex + '>');
+  }
+  function decodePdfText(raw) {
+    if (raw[0] === '<') {
+      const h = raw.slice(1, -1).replace(/\s/g, '');
+      let out = '';
+      for (let i = 4; i < h.length; i += 4) out += String.fromCharCode(parseInt(h.slice(i, i + 4), 16));
+      return out;
+    }
+    return raw.slice(1, -1).replace(/\\([\\()])/g, '$1');
+  }
+
+  // ---------- writer: objs[i] becomes object i+1 ----------
+  function serValue(v) {
+    if (v === null || v === undefined) return 'null';
+    if (v === true) return 'true';
+    if (v === false) return 'false';
+    if (typeof v === 'number') return fmt(v);
+    if (v instanceof Ref) return `${v.n} ${v.g} R`;
+    if (v instanceof PName) return '/' + v.v.replace(/[^\x21-\x7e]|[#()<>\[\]{}\/%]/g, ch => '#' + ch.charCodeAt(0).toString(16).padStart(2, '0'));
+    if (v instanceof PStr) return v.raw;
+    if (v instanceof Op) return v.v;
+    if (Array.isArray(v)) return '[' + v.map(serValue).join(' ') + ']';
+    return '<<' + Object.keys(v).map(k => '/' + k + ' ' + serValue(v[k])).join(' ') + '>>';
+  }
+  function writePdf(objs, rootNum, infoNum) {
+    const chunks = [];
+    let pos = 0;
+    const push = (u8) => { chunks.push(u8); pos += u8.length; };
+    const pushS = (s) => push(toBytes(s));
+    pushS('%PDF-1.6\n%\xE2\xE3\xCF\xD3\n');
+    const xref = [];
+    for (let i = 0; i < objs.length; i++) {
+      xref.push(pos);
+      const v = objs[i];
+      if (v instanceof PStream) {
+        const d = Object.assign({}, v.dict, { Length: v.data.length });
+        pushS(`${i + 1} 0 obj\n${serValue(d)}\nstream\n`); push(v.data); pushS('\nendstream\nendobj\n');
+      } else pushS(`${i + 1} 0 obj\n${serValue(v)}\nendobj\n`);
+    }
+    const xrefPos = pos;
+    let x = `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+    for (const p of xref) x += String(p).padStart(10, '0') + ' 00000 n \n';
+    x += `trailer\n<< /Size ${objs.length + 1} /Root ${rootNum} 0 R${infoNum ? ` /Info ${infoNum} 0 R` : ''} >>\nstartxref\n${xrefPos}\n%%EOF\n`;
+    pushS(x);
+    const outBytes = new Uint8Array(pos);
+    let p = 0; for (const c of chunks) { outBytes.set(c, p); p += c.length; }
+    return outBytes;
+  }
+
+  function firstPage(pdf) {
+    let node = pdf.resolve(pdf.resolve(pdf.trailer.Root).Pages);
+    while (node.Kids) node = pdf.resolve(node.Kids[0]);
+    return node;
+  }
+
+  // Combine single-page PDFs (as written by processFigmaPdf) into one multi-page PDF.
+  async function mergePdfs(pdfs, title) {
+    const objs = [null, null];                 // 1 = Catalog, 2 = Pages
+    const kids = [];
+    for (const bytes of pdfs) {
+      const pdf = new PdfFile(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
+      const map = new Map();                   // src objnum -> new objnum
+      const copy = (v) => {
+        if (v instanceof Ref) {
+          if (!map.has(v.n)) {
+            objs.push(null); const n = objs.length; map.set(v.n, n);
+            objs[n - 1] = copy(pdf.getObject(v.n));
+          }
+          return new Ref(map.get(v.n), 0);
+        }
+        if (v instanceof PStream) return new PStream(copyDict(v.dict), v.data);
+        if (Array.isArray(v)) return v.map(copy);
+        if (v && typeof v === 'object' && v.constructor === Object) return copyDict(v);
+        return v;
+      };
+      const copyDict = (d) => { const o = {}; for (const k of Object.keys(d)) if (k !== 'Length') o[k] = copy(d[k]); return o; };
+      const page = firstPage(pdf);
+      const pd = {};
+      for (const k of Object.keys(page)) if (k !== 'Parent') pd[k] = copy(page[k]);
+      pd.Parent = new Ref(2, 0);
+      objs.push(pd);
+      kids.push(new Ref(objs.length, 0));
+    }
+    objs[0] = { Type: new PName('Catalog'), Pages: new Ref(2, 0) };
+    objs[1] = { Type: new PName('Pages'), Kids: kids, Count: kids.length };
+    objs.push({ Title: pdfText(title || 'Print export'), Producer: new PStr('(Print Export for Figma)') });
+    return writePdf(objs, 1, objs.length);
+  }
+
+  // Read back the document info (Title, Producer) as plain strings. Used by tests.
+  async function inspectInfo(bytes) {
+    const pdf = new PdfFile(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
+    const info = pdf.resolve(pdf.trailer.Info) || {};
+    const out = {};
+    for (const k of Object.keys(info)) { const v = pdf.resolve(info[k]); if (v instanceof PStr) out[k] = decodePdfText(v.raw); }
+    return out;
+  }
+
+  // Read back the pages of a PDF (boxes as numbers, decoded content). Used by tests.
+  async function inspectPages(bytes) {
+    const pdf = new PdfFile(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
+    const root = pdf.resolve(pdf.resolve(pdf.trailer.Root).Pages);
+    const pages = [];
+    const walk = async (node) => {
+      if (node.Kids) { for (const k of pdf.resolve(node.Kids)) await walk(pdf.resolve(k)); return; }
+      const box = (k) => node[k] ? pdf.resolve(node[k]).map(v => pdf.resolve(v)) : null;
+      let content = '';
+      const cs = pdf.resolve(node.Contents);
+      for (const c of Array.isArray(cs) ? cs : [cs]) content += latin1(await streamData(pdf, pdf.resolve(c)));
+      pages.push({ MediaBox: box('MediaBox'), TrimBox: box('TrimBox'), BleedBox: box('BleedBox'), content });
+    };
+    await walk(root);
+    return { count: pdf.resolve(root.Count), pages };
+  }
+
+  async function processFigmaPdf(input, opts) {
+    const o = Object.assign({
+      targetWidthPt: null,      // final trim width in pt (null = keep 1px = 1pt)
+      bleedUnits: 0,            // bleed already added in Figma, in source units (each side)
+      cropMarks: true,
+      cmyk: true,
+      colorTable: '',
+      title: 'Print export',
+    }, opts || {});
+    const log = [];
+    const pdf = new PdfFile(input instanceof Uint8Array ? input : new Uint8Array(input));
+    const catalog = pdf.resolve(pdf.trailer.Root);
+    let pagesNode = pdf.resolve(catalog.Pages);
+    while (pagesNode.Kids) pagesNode = pdf.resolve(pagesNode.Kids[0]);
+    const page = pagesNode;
+    const mb = pdf.resolve(page.MediaBox).map(v => pdf.resolve(v));
+    const srcW = mb[2] - mb[0], srcH = mb[3] - mb[1];
+    const trimSrcW = srcW - 2 * o.bleedUnits, trimSrcH = srcH - 2 * o.bleedUnits;
+    const K = o.targetWidthPt ? o.targetWidthPt / trimSrcW : 1;
+    const conv = makeConverter(parseColorTable(o.colorTable));
+    const stats = { gradients: 0, forms: 0, masksToClips: 0, masksKept: 0, colours: 0, unmapped: new Set(), textDropped: 0, keptRgb: new Set() };
+
+    // output object store
+    const outObjs = [];                 // index -> serialized body (string or {dict, data})
+    const copied = new Map();           // src objnum -> out objnum
+    const alloc = () => { outObjs.push(null); return outObjs.length; };
+    const resources = { XObject: {}, ExtGState: {}, Pattern: {}, Shading: {}, ColorSpace: {} };
+    let resCounter = 0;
+    const resNames = new Map();         // `${kind}:${srcRefOrJSON}` -> new name
+
+    async function copyValue(v) {
+      if (v instanceof Ref) {
+        if (copied.has(v.n)) return new Ref(copied.get(v.n), 0);
+        const n = alloc(); copied.set(v.n, n);
+        const obj = pdf.getObject(v.n);
+        outObjs[n - 1] = await copyValue(obj);
+        return new Ref(n, 0);
+      }
+      if (v instanceof PStream) {
+        const d = await copyValue(v.dict);
+        return new PStream(d, v.data);
+      }
+      if (Array.isArray(v)) { const a = []; for (const x of v) a.push(await copyValue(x)); return a; }
+      if (v && typeof v === 'object' && !(v instanceof PName) && !(v instanceof PStr) && !(v instanceof Op)) {
+        const d = {}; for (const k of Object.keys(v)) d[k] = await copyValue(v[k]); return d;
+      }
+      return v;
+    }
+    async function useResource(kind, srcRes, name) {
+      const dict = pdf.resolve(pdf.resolve(srcRes || {})[kind] || {});
+      const ref = dict[name];
+      if (ref === undefined) throw new Error(`missing ${kind} ${name}`);
+      const key = kind + ':' + (ref instanceof Ref ? ref.n : JSON.stringify(name) + Math.random());
+      if (resNames.has(key)) return resNames.get(key);
+      const nn = { XObject: 'Im', ExtGState: 'Gs', Pattern: 'P', Shading: 'Sh', ColorSpace: 'Cs' }[kind] + (++resCounter);
+      resources[kind][nn] = await copyValue(ref);
+      resNames.set(key, nn);
+      return nn;
+    }
+
+    function csKind(srcRes, name) {
+      if (name === 'DeviceRGB' || name === 'CalRGB') return 'rgb';
+      if (name === 'DeviceCMYK') return 'cmyk';
+      if (name === 'DeviceGray') return 'gray';
+      if (name === 'Pattern') return 'pattern';
+      const cs = pdf.resolve(pdf.resolve(pdf.resolve(srcRes || {}).ColorSpace || {})[name]);
+      if (Array.isArray(cs)) {
+        const fam = pdf.resolve(cs[0]).v;
+        if (fam === 'ICCBased') { const n = pdf.resolve(cs[1]).dict.N; return n === 3 ? 'rgb' : n === 4 ? 'cmyk' : 'gray'; }
+        if (fam === 'Pattern') return 'pattern';
+        if (fam === 'CalRGB') return 'rgb';
+      }
+      if (cs instanceof PName) return csKind(srcRes, cs.v);
+      return 'other';
+    }
+
+    function csKindOf(v) {
+      v = pdf.resolve(v);
+      if (v instanceof PName) return csKind({}, v.v);
+      if (Array.isArray(v)) {
+        const fam = pdf.resolve(v[0]).v;
+        if (fam === 'ICCBased') { const n = pdf.resolve(v[1]).dict.N; return n === 3 ? 'rgb' : n === 4 ? 'cmyk' : 'gray'; }
+        if (fam === 'CalRGB') return 'rgb';
+      }
+      return 'other';
+    }
+    const fnCache = new Map();
+    async function evalFn(fnRef, x) {
+      const fn = pdf.resolve(fnRef);
+      const d = fn instanceof PStream ? fn.dict : fn;
+      const type = pdf.resolve(d.FunctionType);
+      const dom = d.Domain ? pdf.resolve(d.Domain).map(v => pdf.resolve(v)) : [0, 1];
+      x = Math.min(Math.max(x, dom[0]), dom[1]);
+      if (type === 2) {
+        const c0 = d.C0 ? pdf.resolve(d.C0).map(v => pdf.resolve(v)) : [0];
+        const c1 = d.C1 ? pdf.resolve(d.C1).map(v => pdf.resolve(v)) : [1];
+        const N = pdf.resolve(d.N); const p = Math.pow(x, N);
+        return c0.map((v, i) => v + p * (c1[i] - v));
+      }
+      if (type === 3) {
+        const fns = pdf.resolve(d.Functions), bounds = pdf.resolve(d.Bounds || []).map(v => pdf.resolve(v));
+        const enc = pdf.resolve(d.Encode).map(v => pdf.resolve(v));
+        let k = 0; while (k < bounds.length && x >= bounds[k]) k++;
+        const lo = k === 0 ? dom[0] : bounds[k - 1], hi = k === bounds.length ? dom[1] : bounds[k];
+        const t = hi === lo ? enc[2 * k] : enc[2 * k] + (x - lo) / (hi - lo) * (enc[2 * k + 1] - enc[2 * k]);
+        return evalFn(fns[k], t);
+      }
+      if (type === 4) {
+        let proc = fnCache.get(fn);
+        if (!proc) { proc = psParse(latin1(await streamData(pdf, fn))); fnCache.set(fn, proc); }
+        return psRun(proc, [x]).map(Number);
+      }
+      return null;   // sampled (type 0) functions: leave the gradient alone
+    }
+    async function breakpoints(fnRef) {
+      const fn = pdf.resolve(fnRef);
+      const d = fn instanceof PStream ? fn.dict : fn;
+      const type = pdf.resolve(d.FunctionType);
+      const dom = d.Domain ? pdf.resolve(d.Domain).map(v => pdf.resolve(v)) : [0, 1];
+      let pts = [dom[0], dom[1]];
+      if (type === 4) {
+        const code = latin1(await streamData(pdf, fn));
+        for (const m of code.matchAll(/dup\s+([+-]?[\d.]+)\s+gt/g)) pts.push(+m[1]);
+      } else if (type === 3) {
+        pts.push(...pdf.resolve(d.Bounds || []).map(v => pdf.resolve(v)));
+      } else if (type === 2 && pdf.resolve(d.N) !== 1) {
+        for (let i = 1; i < 16; i++) pts.push(dom[0] + (dom[1] - dom[0]) * i / 16);
+      }
+      pts = [...new Set(pts.filter(t => t >= dom[0] && t <= dom[1]).map(t => +t.toFixed(6)))].sort((a, b) => a - b);
+      return { dom, pts };
+    }
+    // RGB shading -> CMYK shading (stops converted through the colour table)
+    async function convertShading(shRef) {
+      const sh = pdf.resolve(shRef);
+      if (!o.cmyk || sh instanceof PStream || csKindOf(sh.ColorSpace) !== 'rgb') {
+        if (o.cmyk && csKindOf(sh instanceof PStream ? sh.dict.ColorSpace : sh.ColorSpace) === 'rgb') stats.keptRgb.add('gradient');
+        return copyValue(shRef);
+      }
+      const fnRef = sh.Function;
+      if (Array.isArray(pdf.resolve(fnRef))) { stats.keptRgb.add('gradient'); return copyValue(shRef); }
+      try {
+        const { dom, pts } = await breakpoints(fnRef);
+        const stops = [];
+        for (const t of pts) {
+          const rgb = await evalFn(fnRef, t);
+          if (!rgb || rgb.length !== 3) throw new Error('not RGB');
+          const r = conv(rgb);
+          if (!r.mapped) stats.unmapped.add(rgb.map(v => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0')).join('').toUpperCase());
+          stops.push({ t, c: r.cmyk.map(v => +v.toFixed(4)) });
+        }
+        const seg = (a, b) => ({ FunctionType: 2, Domain: [0, 1], C0: a.c, C1: b.c, N: 1 });
+        let fnOut;
+        if (stops.length === 2) fnOut = Object.assign(seg(stops[0], stops[1]), { Domain: dom });
+        else {
+          const fns = [], bounds = [], enc = [];
+          for (let i = 0; i < stops.length - 1; i++) { fns.push(seg(stops[i], stops[i + 1])); enc.push(0, 1); if (i) bounds.push(stops[i].t); }
+          fnOut = { FunctionType: 3, Domain: dom, Functions: fns, Bounds: bounds, Encode: enc };
+        }
+        const out = {};
+        for (const k of Object.keys(sh)) if (k !== 'ColorSpace' && k !== 'Function') out[k] = await copyValue(sh[k]);
+        out.ColorSpace = new PName('DeviceCMYK');
+        out.Function = fnOut;
+        stats.gradients++;
+        return out;
+      } catch (e) {
+        stats.keptRgb.add('gradient');
+        return copyValue(shRef);
+      }
+    }
+    // patterns are positioned in "form space"; after inlining, fold the form's CTM into the pattern matrix
+    async function usePattern(srcRes, name, base) {
+      const ref = pdf.resolve(pdf.resolve(srcRes || {}).Pattern || {})[name];
+      if (ref === undefined) throw new Error('missing pattern ' + name);
+      const key = 'Pattern:' + (ref instanceof Ref ? ref.n : name) + ':' + base.map(fmt).join(',');
+      if (resNames.has(key)) return resNames.get(key);
+      const pat = pdf.resolve(ref);
+      const d = pat instanceof PStream ? pat.dict : pat;
+      const m = d.Matrix ? pdf.resolve(d.Matrix).map(v => pdf.resolve(v)) : [1, 0, 0, 1, 0, 0];
+      const nd = {};
+      for (const k of Object.keys(d)) if (k !== 'Matrix' && k !== 'Shading' && k !== 'Length') nd[k] = await copyValue(d[k]);
+      nd.Matrix = mul(m, base).map(v => +v.toFixed(6));
+      if (d.Shading) nd.Shading = await convertShading(d.Shading);
+      else if (o.cmyk) stats.keptRgb.add('pattern fill');
+      const nn = 'P' + (++resCounter);
+      resources.Pattern[nn] = pat instanceof PStream ? new PStream(nd, pat.data) : nd;
+      resNames.set(key, nn);
+      return nn;
+    }
+
+    // soft mask form -> clip path operators (in the CTM at the time 'gs' was set)
+    async function maskToClip(sm) {
+      if (!sm.S || sm.S.v !== 'Alpha') return null;   // luminosity masks (fades) stay masks
+      const G = pdf.resolve(sm.G);
+      const data = await streamData(pdf, G);
+      const items = parseContent(data);
+      let M = G.dict.Matrix ? pdf.resolve(G.dict.Matrix).map(v => pdf.resolve(v)) : [1, 0, 0, 1, 0, 0];
+      const stack = [];
+      const segs = [];
+      let evenOdd = false;
+      for (const it of items) {
+        const n = it.operands.map(t => t.v);
+        switch (it.op) {
+          case 'q': stack.push(M); break;
+          case 'Q': M = stack.pop() || M; break;
+          case 'cm': M = mul(n, M); break;
+          case 'm': case 'l': segs.push([it.op, apply(M, n[0], n[1])]); break;
+          case 'c': segs.push(['c', [...apply(M, n[0], n[1]), ...apply(M, n[2], n[3]), ...apply(M, n[4], n[5])]]); break;
+          case 'v': case 'y': segs.push([it.op, [...apply(M, n[0], n[1]), ...apply(M, n[2], n[3])]]); break;
+          case 're': {
+            const [x, y, w, h] = n;
+            segs.push(['m', apply(M, x, y)], ['l', apply(M, x + w, y)], ['l', apply(M, x + w, y + h)], ['l', apply(M, x, y + h)], ['h', []]);
+            break;
+          }
+          case 'h': segs.push(['h', []]); break;
+          case 'scn': case 'SCN': if (it.operands.some(t => t.t === 'name')) return null; break;
+          case 'f': case 'F': case 'n': case 'cs': case 'CS': case 'sc': case 'SC':
+          case 'g': case 'G': case 'rg': case 'RG': case 'k': case 'K': case 'gs': break;
+          case 'f*': evenOdd = true; break;
+          default: return null; // not a simple shape mask
+        }
+      }
+      if (!segs.length) return null;
+      return segs.map(([op, pts]) => (pts.length ? pts.map(fmt).join(' ') + ' ' : '') + op).join('\n') + (evenOdd ? '\nW* n\n' : '\nW n\n');
+    }
+
+    // flatten one content stream
+    async function flatten(streamObj, srcRes, state, isPage, CTM) {
+      const base = CTM;   // form space of this stream
+      const data = await streamData(pdf, streamObj);
+      const items = parseContent(data);
+      let out = '';
+      let ctm = CTM;
+      const ctmStack = [];
+      const csStack = [];
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        const op = it.op;
+        const raw = () => it.operands.map(t => t.raw).join(' ') + (it.operands.length ? ' ' : '') + op + '\n';
+        if (op === '__raw') { out += it.raw + '\n'; continue; }
+        if (op === 'BDC' || op === 'BMC' || op === 'EMC') continue;   // drop tagging marks
+        if (op === 'BT') {                                            // Figma's invisible text layer
+          let j = i + 1; while (j < items.length && items[j].op !== 'ET') j++;
+          i = j; stats.textDropped++; continue;
+        }
+        if (op === 'q') { ctmStack.push(ctm); csStack.push([state.fill, state.stroke]); out += 'q\n'; continue; }
+        if (op === 'Q') { ctm = ctmStack.pop() || ctm; [state.fill, state.stroke] = csStack.pop() || [state.fill, state.stroke]; out += 'Q\n'; continue; }
+        if (op === 'cm') { ctm = mul(it.operands.map(t => t.v), ctm); out += raw(); continue; }
+        if (op === 'cs' || op === 'CS') {
+          const kind = csKind(srcRes, it.operands[0].v);
+          const slot = op === 'cs' ? 'fill' : 'stroke';
+          state[slot] = kind;
+          if (kind === 'rgb' && o.cmyk) { out += `/DeviceCMYK ${op}\n`; continue; }
+          if (kind === 'pattern') { out += `/Pattern ${op}\n`; continue; }
+          if (['DeviceRGB', 'DeviceGray', 'DeviceCMYK'].includes(it.operands[0].v)) { out += raw(); continue; }
+          const nn = await useResource('ColorSpace', srcRes, it.operands[0].v);
+          out += `/${nn} ${op}\n`; continue;
+        }
+        if (op === 'scn' || op === 'sc' || op === 'SCN' || op === 'SC') {
+          const slot = op.toLowerCase() === op ? 'fill' : 'stroke';
+          const nums = it.operands.filter(t => t.t === 'num').map(t => t.v);
+          const pat = it.operands.find(t => t.t === 'name');
+          if (pat) {
+            const nn = await usePattern(srcRes, pat.v, base);
+            out += nums.map(fmt).join(' ') + (nums.length ? ' ' : '') + `/${nn} ${op}\n`; continue;
+          }
+          if (state[slot] === 'rgb' && o.cmyk && nums.length === 3) {
+            const r = conv(nums); stats.colours++;
+            if (!r.mapped) stats.unmapped.add(nums.map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('').toUpperCase());
+            out += r.cmyk.map(fmt).join(' ') + ` ${op}\n`; continue;
+          }
+          out += raw(); continue;
+        }
+        if ((op === 'rg' || op === 'RG') && o.cmyk) {
+          const r = conv(it.operands.map(t => t.v)); stats.colours++;
+          out += r.cmyk.map(fmt).join(' ') + (op === 'rg' ? ' k\n' : ' K\n'); continue;
+        }
+        if (op === 'gs') {
+          const g = pdf.resolve(pdf.resolve(pdf.resolve(srcRes || {}).ExtGState || {})[it.operands[0].v]);
+          const sm = pdf.resolve(g.SMask);
+          const other = Object.keys(g).filter(k => !['Type', 'SMask'].includes(k));
+          if (sm && sm.G) {
+            const clip = await maskToClip(sm);
+            if (clip) {
+              out += clip; stats.masksToClips++;
+              if (!other.length) continue;
+              // keep remaining keys (opacity, blend) without the mask
+              const nn = 'Gs' + (++resCounter);
+              const d = {}; for (const k of other) d[k] = await copyValue(g[k]);
+              resources.ExtGState[nn] = d; out += `/${nn} gs\n`; continue;
+            }
+            stats.masksKept++;
+          }
+          const nn = await useResource('ExtGState', srcRes, it.operands[0].v);
+          out += `/${nn} gs\n`; continue;
+        }
+        if (op === 'Do') {
+          const name = it.operands[0].v;
+          const xo = pdf.resolve(pdf.resolve(pdf.resolve(srcRes || {}).XObject || {})[name]);
+          if (xo.dict.Subtype && xo.dict.Subtype.v === 'Form') {
+            stats.forms++;
+            const fm = xo.dict.Matrix ? pdf.resolve(xo.dict.Matrix).map(v => pdf.resolve(v)) : null;
+            let inner = 'q\n';
+            let m2 = ctm;
+            if (fm) { inner += fm.map(fmt).join(' ') + ' cm\n'; m2 = mul(fm, ctm); }
+            // keep the form's BBox clip only if it actually cuts into the page
+            const bb = pdf.resolve(xo.dict.BBox).map(v => pdf.resolve(v));
+            const corners = [[bb[0], bb[1]], [bb[2], bb[1]], [bb[2], bb[3]], [bb[0], bb[3]]].map(([x, y]) => apply(m2, x, y));
+            const xs = corners.map(c => c[0]), ys = corners.map(c => c[1]);
+            const covers = Math.min(...xs) <= 0.01 && Math.min(...ys) <= 0.01 && Math.max(...xs) >= srcW - 0.01 && Math.max(...ys) >= srcH - 0.01;
+            if (!covers) inner += `${fmt(bb[0])} ${fmt(bb[1])} ${fmt(bb[2] - bb[0])} ${fmt(bb[3] - bb[1])} re W n\n`;
+            const fstate = { fill: state.fill, stroke: state.stroke };
+            inner += await flatten(xo, xo.dict.Resources, fstate, false, m2);
+            out += inner + 'Q\n';
+            continue;
+          }
+          const nn = await useResource('XObject', srcRes, name);
+          if (o.cmyk) stats.keptRgb.add('image');
+          out += `/${nn} Do\n`; continue;
+        }
+        if (op === 'sh') {
+          const shRef = pdf.resolve(pdf.resolve(srcRes || {}).Shading || {})[it.operands[0].v];
+          const nn = 'Sh' + (++resCounter);
+          resources.Shading[nn] = await convertShading(shRef);
+          out += `/${nn} sh\n`; continue;
+        }
+        if (op === 'Tf' || op === 'TJ' || op === 'Tj') continue; // (only inside BT, already skipped)
+        out += raw();
+      }
+      return out;
+    }
+
+    const state = { fill: 'gray', stroke: 'gray' };
+    const contents = pdf.resolve(page.Contents);
+    let art = '';
+    for (const c of Array.isArray(contents) ? contents : [contents]) {
+      art += await flatten(pdf.resolve(c), page.Resources ? pdf.resolve(page.Resources) : {}, state, true, [1, 0, 0, 1, 0, 0]);
+    }
+
+    // ---------- assemble ----------
+    const bleedPt = o.bleedUnits * K;
+    const trimW = trimSrcW * K, trimH = trimSrcH * K;
+
+    async function build(withMarks, artboardTrim) {
+      const slug = withMarks ? Math.max(36, bleedPt + 18) : 0;
+      const off = bleedPt + slug;                       // trim origin
+      const W = trimW + 2 * off, H = trimH + 2 * off;
+      let c = 'q\n';
+      c += `${fmt(off - bleedPt)} ${fmt(off - bleedPt)} ${fmt(trimW + 2 * bleedPt)} ${fmt(trimH + 2 * bleedPt)} re W n\n`;
+      c += `${fmt(K)} 0 0 ${fmt(K)} ${fmt(off - bleedPt)} ${fmt(off - bleedPt)} cm\n`;
+      c += '/Art Do\nQ\n';
+      if (withMarks) {
+        const gap = bleedPt + 6, len = slug - 6;
+        c += 'q\n0.5 w\n' + (o.cmyk ? '1 1 1 1 K\n' : '0 G\n');
+        for (const x of [off, off + trimW]) {
+          c += `${fmt(x)} ${fmt(off - gap)} m ${fmt(x)} ${fmt(off - gap - len)} l S\n`;
+          c += `${fmt(x)} ${fmt(off + trimH + gap)} m ${fmt(x)} ${fmt(off + trimH + gap + len)} l S\n`;
+        }
+        for (const y of [off, off + trimH]) {
+          c += `${fmt(off - gap)} ${fmt(y)} m ${fmt(off - gap - len)} ${fmt(y)} l S\n`;
+          c += `${fmt(off + trimW + gap)} ${fmt(y)} m ${fmt(off + trimW + gap + len)} ${fmt(y)} l S\n`;
+        }
+        c += 'Q\n';
+      }
+      const content = await deflate(toBytes(c));
+      return { W, H, off, content, artboardTrim };
+    }
+
+    async function serialize(variant) {
+      // object numbers: 1..N copied resources, then catalog/pages/page/content/info
+      const base = outObjs.length;
+      const nCatalog = base + 1, nPages = base + 2, nPage = base + 3, nContent = base + 4, nInfo = base + 5, nArt = base + 6;
+      const { W, H, off, content, artboardTrim } = variant;
+      const resDict = {};
+      for (const kind of Object.keys(resources)) if (Object.keys(resources[kind]).length) resDict[kind] = resources[kind];
+      const trim = [off, off, off + trimW, off + trimH];
+      const bleed = [off - bleedPt, off - bleedPt, off + trimW + bleedPt, off + trimH + bleedPt];
+      const pageDict = {
+        Type: new PName('Page'), Parent: new Ref(nPages, 0),
+        MediaBox: [0, 0, W, H], TrimBox: trim, BleedBox: bleed,
+        Resources: { XObject: { Art: new Ref(nArt, 0) } }, Contents: new Ref(nContent, 0),
+        Group: { Type: new PName('Group'), S: new PName('Transparency'), CS: new PName(o.cmyk ? 'DeviceCMYK' : 'DeviceRGB') },
+      };
+      if (artboardTrim) { pageDict.CropBox = trim; pageDict.ArtBox = trim; }
+      const objs = outObjs.slice();
+      objs.push({ Type: new PName('Catalog'), Pages: new Ref(nPages, 0) });
+      objs.push({ Type: new PName('Pages'), Kids: [new Ref(nPage, 0)], Count: 1 });
+      objs.push(pageDict);
+      objs.push(new PStream({ Filter: new PName('FlateDecode') }, content));
+      objs.push({ Title: pdfText(o.title), Producer: new PStr('(Print Export for Figma)') });
+      objs.push(new PStream({ Type: new PName('XObject'), Subtype: new PName('Form'), BBox: [0, 0, srcW, srcH],
+        Resources: resDict, Filter: new PName('FlateDecode') }, artData));
+
+      return writePdf(objs, nCatalog, nInfo);
+    }
+
+    const artData = await deflate(toBytes(art));
+    const printPdf = await serialize(await build(o.cropMarks, false));
+    const aiFile = await serialize(await build(false, true));
+    return {
+      printPdf, aiFile,
+      info: {
+        trimInches: [trimW / 72, trimH / 72], bleedInches: bleedPt / 72, scale: K,
+        formsInlined: stats.forms, masksToClips: stats.masksToClips, masksKept: stats.masksKept,
+        coloursConverted: stats.colours, gradientsConverted: stats.gradients, unmappedColours: [...stats.unmapped],
+        invisibleTextDropped: stats.textDropped, keptInRgb: [...stats.keptRgb], log,
+      },
+    };
+  }
+
+  const api = { processFigmaPdf, parseColorTable, mergePdfs, inspectPages, inspectInfo };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.PrintCore = api;
+})(typeof self !== 'undefined' ? self : this);
+</script>
+<script>/* export-helpers — pure naming, size and batch helpers (no DOM). Tested in Node. */
+(function (root) {
+  'use strict';
+  const PT = { in: 72, mm: 72 / 25.4, cm: 72 / 2.54, ft: 864, pt: 1 };
+  const DECIMALS = { mm: 0, cm: 1, in: 2 };
+
+  // Letters (with their combining marks, e.g. Devanagari), digits, space . _ - only; & spelled out.
+  // Capped at 120 UTF-8 bytes so "<name> - 297x210mm CMYK.pdf" stays under file-system limits.
+  function safeName(s) {
+    let out = String(s).replace(/&/g, ' and ').replace(/[^\p{L}\p{M}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim();
+    const enc = new TextEncoder();
+    while (enc.encode(out).length > 120) out = Array.from(out).slice(0, -1).join('');
+    out = out.trim();
+    return /[\p{L}\p{N}]/u.test(out) ? out : 'export';
+  }
+
+  // Reject if `promise` hasn't settled within `ms`.
+  function withTimeout(promise, ms, message) {
+    let t;
+    return Promise.race([promise, new Promise((_, rej) => { t = setTimeout(() => rej(new Error(message)), ms); })])
+      .finally(() => clearTimeout(t));
+  }
+
+  function uniqueNames(names) {
+    const used = new Set();
+    return names.map((n) => {
+      const base = safeName(n);
+      let name = base, i = 2;
+      while (used.has(name.toLowerCase())) name = `${base} ${i++}`;
+      used.add(name.toLowerCase());
+      return name;
+    });
+  }
+
+  function fmtLen(pt, unit) {
+    const d = DECIMALS[unit] !== undefined ? DECIMALS[unit] : 2;
+    const s = (pt / PT[unit]).toFixed(d);
+    return d ? s.replace(/\.?0+$/, '') : s;
+  }
+
+  const sizeTag = (wPt, hPt, unit) => `${fmtLen(wPt, unit)}x${fmtLen(hPt, unit)}${unit}`;
+
+  function fileNames(names, o) {
+    return uniqueNames(names).map((n, i) => ({
+      pdf: `${n} - ${sizeTag(o.sizes[i][0], o.sizes[i][1], o.unit)}${o.cmyk ? ' CMYK' : ''}.pdf`,
+      ai: `${n}.ai`,
+    }));
+  }
+
+  const mergedName = (container, firstName, cmyk) => `${safeName(container || firstName)} - print${cmyk ? ' CMYK' : ''}.pdf`;
+
+  // Saving: write into a folder the user picks once; fall back to one download per file.
+  function makeSaver(env) {
+    async function pickTarget() {
+      if (typeof env.showDirectoryPicker !== 'function') return { kind: 'download' };
+      try {
+        return { kind: 'dir', handle: await env.showDirectoryPicker({ mode: 'readwrite' }) };
+      } catch (e) {
+        if (e && e.name === 'AbortError') throw new Error('cancelled');
+        return { kind: 'download' };
+      }
+    }
+    async function saveFile(target, name, bytes, mime) {
+      if (target.kind === 'dir') {
+        let replaced = true;
+        try { await target.handle.getFileHandle(name); } catch (e) { replaced = false; }
+        const fh = await target.handle.getFileHandle(name, { create: true });
+        const w = await fh.createWritable();
+        await w.write(bytes);
+        await w.close();
+        return { replaced };
+      }
+      env.download(bytes, name, mime);
+      await env.wait(400);
+      return { replaced: false };
+    }
+    return { pickTarget, saveFile };
+  }
+
+  const DEFAULTS = { sizeMode: 'frame', preset: '', width: 30, widthUnit: 'in', unit: 'mm', bleedOn: true, bleed: 0.25, bleedUnit: 'in',
+    marks: true, output: 'files', wantPdf: true, wantAi: true, cmyk: true, table: null };
+
+  // Settings saved by any version -> current shape. Unknown/missing keys get defaults.
+  function migrateSettings(saved) {
+    const r = Object.assign({}, DEFAULTS);
+    if (!saved) return r;
+    for (const k of Object.keys(DEFAULTS)) if (saved[k] !== undefined && k !== 'unit') r[k] = saved[k];
+    if (saved.sizeMode === undefined) {           // v1 settings
+      // v1 only had "Keep 1 px = 1 pt" for frame sizing; its plain custom width was the
+      // default, so treat that as frame mode too. A named preset stays a width.
+      const named = saved.preset && saved.preset !== 'px';
+      r.sizeMode = named ? 'width' : 'frame';
+      r.preset = named ? saved.preset : '';
+      if (PT[saved.unit]) r.widthUnit = saved.unit;
+    } else if (saved.unit && DECIMALS[saved.unit] !== undefined) r.unit = saved.unit;
+    if (!(r.width > 0)) r.width = DEFAULTS.width;
+    return r;
+  }
+
+  // Print geometry for one frame under the current settings.
+  function frameJob(frame, s) {
+    const wPt = s.sizeMode === 'frame' ? frame.w : s.width * PT[s.widthUnit];
+    const scale = wPt / frame.w;
+    const bleedPt = s.bleedOn ? s.bleed * PT[s.bleedUnit] : 0;
+    return { wPt, hPt: frame.h * scale, bleedUnits: bleedPt / scale, cropMarks: !!s.marks };
+  }
+
+  // Export frames strictly one after another; a failure never stops the batch.
+  async function runBatch(frames, exportOne, onProgress) {
+    const ok = [], failed = [];
+    for (let i = 0; i < frames.length; i++) {
+      onProgress(i + 1, frames.length, frames[i].name);
+      try { ok.push(await exportOne(frames[i], i)); }
+      catch (e) { failed.push({ name: frames[i].name, message: String(e && e.message || e) }); }
+    }
+    return { ok, failed };
+  }
+
+  const api = { PT, DEFAULTS, withTimeout, migrateSettings, frameJob, runBatch, makeSaver, safeName, uniqueNames, fmtLen, sizeTag, fileNames, mergedName };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.ExportHelpers = api;
+})(typeof self !== 'undefined' ? self : this);
+</script>
+<script>
+const DEFAULT_TABLE = [
+  '# Your print colours: one per line, hex = C M Y K, then an optional name',
+  '#000000 = 40 30 30 100  Rich black',
+  '#FFFFFF = 0 0 0 0       Paper white',
+].join('\n');
+
+const $ = (id) => document.getElementById(id);
+const H = ExportHelpers;
+const saver = H.makeSaver({
+  showDirectoryPicker: typeof window.showDirectoryPicker === 'function' ? (o) => window.showDirectoryPicker(o) : undefined,
+  download, wait: (ms) => new Promise(r => setTimeout(r, ms)),
+});
+
+let sel = null;            // { frames, container, error }
+let excluded = new Set();  // frame ids unticked by the user
+let S = H.migrateSettings(null);
+let busy = false;
+
+function readForm() {
+  const p = $('preset').value;
+  S.sizeMode = p === 'frame' ? 'frame' : 'width';
+  S.preset = p === 'frame' ? '' : p;
+  S.width = +$('width').value; S.widthUnit = $('widthUnit').value;
+  S.bleedOn = $('bleedOn').checked; S.bleed = +$('bleed').value; S.bleedUnit = $('bleedUnit').value;
+  S.marks = $('marks').checked;
+  S.output = document.querySelector('input[name=output]:checked').value;
+  S.wantPdf = $('wantPdf').checked; S.wantAi = $('wantAi').checked; S.cmyk = $('cmyk').checked;
+  S.table = $('table').value;
+}
+function writeForm() {
+  $('preset').value = S.sizeMode === 'frame' ? 'frame' : (S.preset || '');
+  if ($('preset').selectedIndex < 0) $('preset').value = '';
+  $('width').value = S.width; $('widthUnit').value = S.widthUnit;
+  $('bleedOn').checked = S.bleedOn; $('bleed').value = S.bleed; $('bleedUnit').value = S.bleedUnit;
+  $('marks').checked = S.marks;
+  document.querySelector(`input[name=output][value=${S.output === 'merged' ? 'merged' : 'files'}]`).checked = true;
+  $('wantPdf').checked = S.wantPdf; $('wantAi').checked = S.wantAi; $('cmyk').checked = S.cmyk;
+  $('table').value = S.table || DEFAULT_TABLE;
+}
+function save() { parent.postMessage({ pluginMessage: { type: 'save-settings', settings: S } }, '*'); }
+
+const chosen = () => (sel && sel.frames ? sel.frames.filter(f => !excluded.has(f.id)) : []);
+const len = (pt) => H.fmtLen(pt, S.unit);
+const sizeText = (f) => { const j = H.frameJob(f, S); return `${len(j.wPt)} × ${len(j.hPt)} ${S.unit}`; };
+
+function renderList() {
+  const list = $('list');
+  if (!sel || sel.error) {
+    $('frame').hidden = false; list.hidden = true;
+    $('frame').innerHTML = `<span class="${sel && sel.error ? 'err' : ''}"></span>`;
+    $('frame').firstChild.textContent = sel && sel.error || 'Select frames or a section to export.';
+    $('listTitle').textContent = 'Frames';
+    return;
+  }
+  $('frame').hidden = true; list.hidden = false;
+  const n = sel.frames.length;
+  $('listTitle').textContent = `${n} frame${n === 1 ? '' : 's'}` + (sel.container ? ` from ${sel.container}` : '');
+  list.textContent = '';
+  for (const f of sel.frames) {
+    const row = document.createElement('label');
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !excluded.has(f.id);
+    cb.addEventListener('change', () => { cb.checked ? excluded.delete(f.id) : excluded.add(f.id); refresh(); });
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = f.name;
+    const sz = document.createElement('span'); sz.className = 'sz'; sz.textContent = sizeText(f);
+    row.append(cb, nm, sz); list.append(row);
+  }
+}
+
+function refresh() {
+  const frameMode = S.sizeMode === 'frame';
+  $('widthRow').classList.toggle('off', frameMode);
+  $('bleedRow').classList.toggle('off', !S.bleedOn);
+  $('bleedHint').hidden = !S.bleedOn;
+  $('filesOpts').classList.toggle('off', S.output !== 'files');
+  for (const b of $('unit').children) b.classList.toggle('on', b.dataset.u === S.unit);
+  $('sizeHint').textContent = frameMode
+    ? 'Each frame prints at its own size: 1 px = 1 pt (842 × 595 px = A4 landscape).'
+    : 'Every frame is scaled to this width; heights keep each frame\'s proportions.';
+  renderList();
+  const n = chosen().length;
+  const wantsFiles = S.output === 'merged' || S.wantPdf || S.wantAi;
+  $('go').textContent = n > 1 ? `Export ${n} frames` : 'Export';
+  $('go').disabled = busy || !n || !wantsFiles || (!frameMode && !(S.width > 0));
+}
+
+$('preset').addEventListener('change', () => {
+  const v = $('preset').value;
+  if (v && v !== 'frame') { const [w, u] = v.split(','); $('width').value = w; $('widthUnit').value = u; }
+  readForm(); refresh(); save();
+});
+for (const id of ['width', 'widthUnit', 'bleedOn', 'bleed', 'bleedUnit', 'marks', 'wantPdf', 'wantAi', 'cmyk', 'table']) {
+  $(id).addEventListener('input', () => { if (id === 'width' || id === 'widthUnit') $('preset').value = ''; readForm(); refresh(); save(); });
+}
+for (const r of document.querySelectorAll('input[name=output]')) r.addEventListener('change', () => { readForm(); refresh(); save(); });
+for (const b of $('unit').children) b.addEventListener('click', () => { S.unit = b.dataset.u; refresh(); save(); });
+$('all').addEventListener('click', () => { excluded.clear(); refresh(); });
+$('none').addEventListener('click', () => { if (sel && sel.frames) sel.frames.forEach(f => excluded.add(f.id)); refresh(); });
+
+function download(bytes, name, mime) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+  const a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+// Ask the Figma side for one frame's PDF (with bleed grown in); resolves with the bytes.
+const waiting = new Map();
+let reqSeq = 0;
+function exportFromFigma(id, bleedUnits) {
+  return new Promise((resolve, reject) => {
+    const req = ++reqSeq;
+    waiting.set(req, { resolve, reject });
+    parent.postMessage({ pluginMessage: { type: 'export', id, bleedUnits, req } }, '*');
+  });
+}
+const EXPORT_TIMEOUT_MS = 120000;
+
+$('go').addEventListener('click', async () => {
+  const frames = chosen();
+  if (!frames.length || busy) return;
+  busy = true;
+  readForm();
+  const s = Object.assign({}, S);
+  const container = sel && sel.container;     // snapshot: the selection may change mid-export
+  const merged = s.output === 'merged';
+  let target;
+  try { target = await saver.pickTarget(); }
+  catch (e) { busy = false; refresh(); $('progress').textContent = ''; $('out').textContent = 'Export cancelled.'; return; }
+  refresh();
+  try { await exportBatch(frames, s, container, merged, target); }
+  catch (e) { $('progress').textContent = ''; $('out').textContent = 'Export failed: ' + (e && e.message || e); }
+  finally { busy = false; refresh(); }
+});
+
+async function exportBatch(frames, s, container, merged, target) {
+  $('out').textContent = '';
+  const sizes = frames.map(f => { const j = H.frameJob(f, s); return [j.wPt, j.hPt]; });
+  const names = H.fileNames(frames.map(f => f.name), { unit: s.unit, cmyk: s.cmyk, sizes });
+  const unmapped = new Set(), keptRgb = new Set();
+  const pagePdfs = [];
+  let written = 0, replaced = 0;
+  const put = async (name, bytes, mime) => { const r = await saver.saveFile(target, name, bytes, mime); written++; if (r && r.replaced) replaced++; };
+
+  const result = await H.runBatch(frames, async (f, i) => {
+    const job = H.frameJob(f, s);
+    const bytes = await H.withTimeout(exportFromFigma(f.id, job.bleedUnits), EXPORT_TIMEOUT_MS, 'Figma did not respond (timed out)');
+    const r = await PrintCore.processFigmaPdf(bytes, {
+      targetWidthPt: job.wPt, bleedUnits: job.bleedUnits, cropMarks: job.cropMarks,
+      cmyk: s.cmyk, colorTable: s.table, title: f.name,
+    });
+    r.info.unmappedColours.forEach(c => unmapped.add(c));
+    r.info.keptInRgb.forEach(c => keptRgb.add(c));
+    if (merged) pagePdfs[i] = r.printPdf;
+    else {
+      if (s.wantPdf) await put(names[i].pdf, r.printPdf, 'application/pdf');
+      if (s.wantAi) await put(names[i].ai, r.aiFile, 'application/postscript');
+    }
+    return f.name;
+  }, (i, n, name) => { $('progress').textContent = `Exporting ${i} of ${n} — ${name}…`; });
+
+  let mergedName = null;
+  if (merged && result.ok.length) {
+    $('progress').textContent = 'Combining pages…';
+    try {
+      mergedName = H.mergedName(container, frames[0].name, s.cmyk);
+      const pdf = await PrintCore.mergePdfs(pagePdfs.filter(Boolean), container || frames[0].name);
+      await put(mergedName, pdf, 'application/pdf');
+    } catch (e) { result.failed.push({ name: 'Combined PDF', message: String(e && e.message || e) }); mergedName = null; }
+  }
+
+  const uniqSizes = [...new Set(sizes.map(([w, h]) => `${len(w)} × ${len(h)} ${s.unit}`))];
+  const lines = [];
+  lines.push(merged
+    ? (mergedName ? `Done: ${result.ok.length} page${result.ok.length === 1 ? '' : 's'} in “${mergedName}”.` : 'No PDF was written.')
+    : `Done: ${result.ok.length} of ${frames.length} frames, ${written} file${written === 1 ? '' : 's'} saved.`);
+  lines.push(`Size: ${uniqSizes.join(', ')}. ` + (s.bleedOn ? `Bleed ${H.fmtLen(s.bleed * H.PT[s.bleedUnit], s.unit)} ${s.unit}` : 'No bleed') + (s.marks ? ', crop marks.' : ', no crop marks.'));
+  lines.push(target.kind === 'dir' ? 'Saved into the folder you picked' + (replaced ? ` (${replaced} existing file${replaced === 1 ? '' : 's'} replaced).` : '.') : 'Saved as downloads.');
+  for (const f of result.failed) lines.push(`✗ ${f.name}: ${f.message}`);
+  if (unmapped.size) lines.push(`Standard conversion used for: ${[...unmapped].map(h => '#' + h).join(', ')}. Add them to the colour table for exact values.`);
+  if (keptRgb.size) lines.push(`⚠ Kept in RGB: ${[...keptRgb].join(', ')} (the printer's RIP will convert these).`);
+  $('progress').textContent = '';
+  $('out').textContent = lines.join('\n');
+  parent.postMessage({ pluginMessage: { type: 'notify', text: result.failed.length ? `Exported with ${result.failed.length} problem(s)` : 'Print files ready' } }, '*');
+}
+
+onmessage = (ev) => {
+  const msg = ev.data.pluginMessage;
+  if (!msg) return;
+  if (msg.type === 'settings') { S = H.migrateSettings(msg.settings); writeForm(); refresh(); }
+  if (msg.type === 'selection') {
+    sel = msg.sel;
+    if (sel && sel.frames) { const ids = new Set(sel.frames.map(f => f.id)); excluded = new Set([...excluded].filter(id => ids.has(id))); }
+    refresh();
+  }
+  if (msg.type === 'pdf' || msg.type === 'error') {
+    const w = waiting.get(msg.req);
+    if (!w) return;
+    waiting.delete(msg.req);
+    msg.type === 'pdf' ? w.resolve(msg.bytes) : w.reject(new Error(msg.message));
+  }
+};
+
+writeForm(); refresh();
+parent.postMessage({ pluginMessage: { type: 'init' } }, '*');
+</script>
+</body>
+</html>
