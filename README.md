@@ -24,7 +24,7 @@ Everything runs locally inside Figma. Nothing is uploaded.
 4. **Size**: *Size from frame* (the default) prints each frame at 1 px = 1 pt, so an
    842 × 595 px frame becomes A4 landscape. Or pick a preset or a custom width, and every
    frame is scaled to that width while keeping its own proportions. **Show in** switches the
-   sizes in the list between in, cm and mm.
+   sizes in the list between in, cm, mm and ft.
 5. **Bleed** and **Crop marks** are separate switches. Turn both off for a plain PDF.
 6. **Output**: *Separate files* gives a print PDF and/or an .ai per frame, named after the
    frame (`Arsana - 297x210mm CMYK.pdf`, `Arsana.ai`). Duplicate names get ` 2`, ` 3`.

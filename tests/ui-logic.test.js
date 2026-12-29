@@ -70,3 +70,9 @@ test('frameJob: width mode scales each frame by its own ratio', () => {
   assert.ok(Math.abs(j.hPt - 842.3) < 0.1);
   assert.ok(Math.abs(j.bleedUnits - 8.5 * 595 / 595.2756) < 0.01);
 });
+
+test('ft is a display unit: formats sizes, names files and is remembered', () => {
+  assert.strictEqual(H.fmtLen(2160, 'ft'), '2.5');
+  assert.strictEqual(H.fileNames(['Banner'], { unit: 'ft', cmyk: false, sizes: [[2592, 5184]] })[0].pdf, 'Banner - 3x6ft.pdf');
+  assert.strictEqual(H.migrateSettings(Object.assign({}, DEFAULTS, { unit: 'ft' })).unit, 'ft');
+});

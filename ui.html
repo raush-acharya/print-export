@@ -79,7 +79,7 @@
     </div>
     <div class="row">
       <label>Show in</label>
-      <span class="seg" id="unit"><button data-u="in">in</button><button data-u="cm">cm</button><button data-u="mm">mm</button></span>
+      <span class="seg" id="unit"><button data-u="in">in</button><button data-u="cm">cm</button><button data-u="mm">mm</button><button data-u="ft">ft</button></span>
     </div>
     <div class="hint" id="sizeHint"></div>
   </fieldset>
@@ -675,6 +675,20 @@
       return nn;
     }
 
+    const groups = new Map();           // image resource name -> group resource name
+    function wrapInGroup(im) {
+      if (!groups.has(im)) {
+        const n = alloc();
+        outObjs[n - 1] = new PStream({ Type: new PName('XObject'), Subtype: new PName('Form'), BBox: [0, 0, 1, 1],
+          Group: { Type: new PName('Group'), S: new PName('Transparency') },
+          Resources: { XObject: { [im]: resources.XObject[im] } } }, toBytes(`/${im} Do\n`));
+        const nn = im + 'G';
+        resources.XObject[nn] = new Ref(n, 0);
+        groups.set(im, nn);
+      }
+      return groups.get(im);
+    }
+
     function csKind(srcRes, name) {
       if (name === 'DeviceRGB' || name === 'CalRGB') return 'rgb';
       if (name === 'DeviceCMYK') return 'cmyk';
@@ -812,13 +826,13 @@
       const items = parseContent(data);
       let M = G.dict.Matrix ? pdf.resolve(G.dict.Matrix).map(v => pdf.resolve(v)) : [1, 0, 0, 1, 0, 0];
       const stack = [];
-      const segs = [];
-      let evenOdd = false;
+      const painted = [];            // filled paths: { segs, clips, evenOdd }
+      let segs = [], clips = [], pendingClip = false;
       for (const it of items) {
         const n = it.operands.map(t => t.v);
         switch (it.op) {
-          case 'q': stack.push(M); break;
-          case 'Q': M = stack.pop() || M; break;
+          case 'q': stack.push([M, clips]); break;
+          case 'Q': [M, clips] = stack.pop() || [M, clips]; break;
           case 'cm': M = mul(n, M); break;
           case 'm': case 'l': segs.push([it.op, apply(M, n[0], n[1])]); break;
           case 'c': segs.push(['c', [...apply(M, n[0], n[1]), ...apply(M, n[2], n[3]), ...apply(M, n[4], n[5])]]); break;
@@ -829,15 +843,28 @@
             break;
           }
           case 'h': segs.push(['h', []]); break;
+          case 'W': case 'W*': pendingClip = true; break;
+          case 'n': case 'f': case 'F': case 'f*':
+            if (it.op !== 'n' && segs.length) painted.push({ segs, clips, evenOdd: it.op === 'f*' });
+            if (pendingClip) clips = [...clips, segs];
+            segs = []; pendingClip = false; break;
           case 'scn': case 'SCN': if (it.operands.some(t => t.t === 'name')) return null; break;
-          case 'f': case 'F': case 'n': case 'cs': case 'CS': case 'sc': case 'SC':
+          case 'cs': case 'CS': case 'sc': case 'SC':
           case 'g': case 'G': case 'rg': case 'RG': case 'k': case 'K': case 'gs': break;
-          case 'f*': evenOdd = true; break;
           default: return null; // not a simple shape mask
         }
       }
-      if (!segs.length) return null;
-      return segs.map(([op, pts]) => (pts.length ? pts.map(fmt).join(' ') + ' ' : '') + op).join('\n') + (evenOdd ? '\nW* n\n' : '\nW n\n');
+      // A fill that is clipped to a shape already filled adds nothing (Figma masks a stroked
+      // blur layer with its fill plus its stroke clipped to that fill). Any other clipped
+      // fill can't be written as one clip path.
+      const points = (sg) => { const p = []; for (const [, c] of sg) for (let i = 0; i < c.length; i += 2) p.push([c[i], c[i + 1]]); return p; };
+      const within = (a, b) => a.every(([x, y]) => b.some(([u, v]) => Math.abs(x - u) < 0.5 && Math.abs(y - v) < 0.5));
+      const sameShape = (a, b) => { const p = points(a), q = points(b); return within(p, q) && within(q, p); };
+      const open = painted.filter(p => !p.clips.length);
+      if (!open.length) return null;
+      for (const p of painted) if (p.clips.length && !p.clips.some(c => open.some(f => sameShape(c, f.segs)))) return null;
+      const evenOdd = open.some(p => p.evenOdd);
+      return open.flatMap(p => p.segs).map(([op, pts]) => (pts.length ? pts.map(fmt).join(' ') + ' ' : '') + op).join('\n') + (evenOdd ? '\nW* n\n' : '\nW n\n');
     }
 
     // flatten one content stream
@@ -859,8 +886,8 @@
           let j = i + 1; while (j < items.length && items[j].op !== 'ET') j++;
           i = j; stats.textDropped++; continue;
         }
-        if (op === 'q') { ctmStack.push(ctm); csStack.push([state.fill, state.stroke]); out += 'q\n'; continue; }
-        if (op === 'Q') { ctm = ctmStack.pop() || ctm; [state.fill, state.stroke] = csStack.pop() || [state.fill, state.stroke]; out += 'Q\n'; continue; }
+        if (op === 'q') { ctmStack.push(ctm); csStack.push([state.fill, state.stroke, state.masked]); out += 'q\n'; continue; }
+        if (op === 'Q') { ctm = ctmStack.pop() || ctm; [state.fill, state.stroke, state.masked] = csStack.pop() || [state.fill, state.stroke, state.masked]; out += 'Q\n'; continue; }
         if (op === 'cm') { ctm = mul(it.operands.map(t => t.v), ctm); out += raw(); continue; }
         if (op === 'cs' || op === 'CS') {
           const kind = csKind(srcRes, it.operands[0].v);
@@ -906,7 +933,8 @@
               resources.ExtGState[nn] = d; out += `/${nn} gs\n`; continue;
             }
             stats.masksKept++;
-          }
+            state.masked = true;
+          } else if (sm) state.masked = false;   // /SMask /None
           const nn = await useResource('ExtGState', srcRes, it.operands[0].v);
           out += `/${nn} gs\n`; continue;
         }
@@ -925,12 +953,15 @@
             const xs = corners.map(c => c[0]), ys = corners.map(c => c[1]);
             const covers = Math.min(...xs) <= 0.01 && Math.min(...ys) <= 0.01 && Math.max(...xs) >= srcW - 0.01 && Math.max(...ys) >= srcH - 0.01;
             if (!covers) inner += `${fmt(bb[0])} ${fmt(bb[1])} ${fmt(bb[2] - bb[0])} ${fmt(bb[3] - bb[1])} re W n\n`;
-            const fstate = { fill: state.fill, stroke: state.stroke };
+            const fstate = { fill: state.fill, stroke: state.stroke, masked: state.masked };
             inner += await flatten(xo, xo.dict.Resources, fstate, false, m2);
             out += inner + 'Q\n';
             continue;
           }
-          const nn = await useResource('XObject', srcRes, name);
+          let nn = await useResource('XObject', srcRes, name);
+          // An image's own SMask overrides the mask set with gs, so it would spill over the
+          // whole page (Figma's background blurs). Draw it through a group to keep the mask.
+          if (state.masked && xo.dict.SMask) nn = wrapInGroup(nn);
           if (o.cmyk) stats.keptRgb.add('image');
           out += `/${nn} Do\n`; continue;
         }
@@ -946,7 +977,7 @@
       return out;
     }
 
-    const state = { fill: 'gray', stroke: 'gray' };
+    const state = { fill: 'gray', stroke: 'gray', masked: false };
     const contents = pdf.resolve(page.Contents);
     let art = '';
     for (const c of Array.isArray(contents) ? contents : [contents]) {
@@ -1033,7 +1064,7 @@
 (function (root) {
   'use strict';
   const PT = { in: 72, mm: 72 / 25.4, cm: 72 / 2.54, ft: 864, pt: 1 };
-  const DECIMALS = { mm: 0, cm: 1, in: 2 };
+  const DECIMALS = { mm: 0, cm: 1, in: 2, ft: 2 };
 
   // Letters (with their combining marks, e.g. Devanagari), digits, space . _ - only; & spelled out.
   // Capped at 120 UTF-8 bytes so "<name> - 297x210mm CMYK.pdf" stays under file-system limits.
@@ -1328,7 +1359,7 @@ async function exportBatch(frames, s, container, merged, target) {
   lines.push(merged
     ? (mergedName ? `Done: ${result.ok.length} page${result.ok.length === 1 ? '' : 's'} in “${mergedName}”.` : 'No PDF was written.')
     : `Done: ${result.ok.length} of ${frames.length} frames, ${written} file${written === 1 ? '' : 's'} saved.`);
-  lines.push(`Size: ${uniqSizes.join(', ')}. ` + (s.bleedOn ? `Bleed ${H.fmtLen(s.bleed * H.PT[s.bleedUnit], s.unit)} ${s.unit}` : 'No bleed') + (s.marks ? ', crop marks.' : ', no crop marks.'));
+  lines.push(`Size: ${uniqSizes.join(', ')}. ` + (s.bleedOn ? (s.unit === 'ft' ? `Bleed ${s.bleed} ${s.bleedUnit}` : `Bleed ${H.fmtLen(s.bleed * H.PT[s.bleedUnit], s.unit)} ${s.unit}`) : 'No bleed') + (s.marks ? ', crop marks.' : ', no crop marks.'));
   lines.push(target.kind === 'dir' ? 'Saved into the folder you picked' + (replaced ? ` (${replaced} existing file${replaced === 1 ? '' : 's'} replaced).` : '.') : 'Saved as downloads.');
   for (const f of result.failed) lines.push(`✗ ${f.name}: ${f.message}`);
   if (unmapped.size) lines.push(`Standard conversion used for: ${[...unmapped].map(h => '#' + h).join(', ')}. Add them to the colour table for exact values.`);
